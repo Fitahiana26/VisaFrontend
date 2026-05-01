@@ -1,7 +1,13 @@
-<script setup>
-import HelloWorld from './components/HelloWorld.vue'
-</script>
-
 <template>
   <TestDemande />
 </template>
+
+<script>
+import TestDemande from "./components/TestDemande.vue";
+
+export default {
+  components: {
+    TestDemande
+  }
+};
+</script>
