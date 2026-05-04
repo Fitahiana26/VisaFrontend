@@ -1,13 +1,9 @@
 <template>
-  <TestDemande />
+  <router-view />
 </template>
 
 <script>
-import TestDemande from "./components/TestDemande.vue";
-
 export default {
-  components: {
-    TestDemande
-  }
-};
+  name: 'App'
+}
 </script>
