@@ -29,20 +29,33 @@
         <p>Recherche en cours...</p>
       </div>
 
-      <!-- Résultats - Détail unique -->
-      <div v-else-if="!isList && result" class="results-section">
-        <div class="detail-card-inner">
-          <h3>📄 Détail de la demande</h3>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="info-label">ID</span>
-              <span class="info-value">{{ result.id }}</span>
+      <!-- Résultats - Liste des demandes -->
+      <div v-else-if="results.length > 0" class="results-section">
+        <h3>{{ isIdSearch ? 'Résultat de la recherche par ID' : 'Demandes trouvées' }}</h3>
+        <div class="demande-list">
+          <div
+            v-for="demande in results"
+            :key="demande.id"
+            :class="['demande-card', { highlighted: isIdSearch && isMatchedId(demande) }]"
+          >
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="info-label">ID</span>
+                <span class="info-value">{{ demande.id }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Numéro Passport</span>
+                <span class="info-value">{{ getNumeroPassport(demande) }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Demandeur</span>
+                <span class="info-value">{{ getDemandeur(demande) }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Date</span>
+                <span class="info-value">{{ formatDate(demande.dateDemande) }}</span>
+              </div>
             </div>
-            <div class="info-item">
-              <span class="info-label">Date de demande</span>
-              <span class="info-value">{{ formatDate(result.dateDemande) }}</span>
-            </div>
-            <!-- Ajoutez d’autres champs si besoin -->
           </div>
         </div>
       </div>
@@ -61,7 +74,7 @@
       </div>
 
       <!-- Message aucun résultat -->
-      <div v-if="!loading && searched && !qrUrl" class="no-result">
+      <div v-if="!loading && searched && !results.length" class="no-result">
         <span class="no-result-icon">😕</span>
         <p>Aucune demande trouvée</p>
         <p class="no-result-hint">Vérifiez l'ID ou le passeport saisi</p>
@@ -81,8 +94,14 @@ export default {
       qrUrl: "",
       loading: false,
       searched: false,
-      searchType: null
+      searchType: null,
+      results: []
     };
+  },
+  computed: {
+    isIdSearch() {
+      return this.searchType === 'id';
+    }
   },
   methods: {
     formatDate(dateString) {
@@ -94,6 +113,18 @@ export default {
         day: "numeric"
       });
     },
+    getNumeroPassport(demande) {
+      return demande.numeroPassport || demande.numero_passport || demande.passport || 'Non spécifié';
+    },
+    getDemandeur(demande) {
+      const nom = demande.demandeur?.nom || demande.nom || '';
+      const prenom = demande.demandeur?.prenom || demande.prenom || '';
+      const fullName = [nom, prenom].filter(Boolean).join(' ');
+      return fullName || 'Non spécifié';
+    },
+    isMatchedId(demande) {
+      return String(demande.id) === String(this.search);
+    },
     async searchDemande() {
       if (!this.search.trim()) {
         alert("Veuillez saisir un ID ou un numéro de passeport");
@@ -104,23 +135,29 @@ export default {
       this.searched = true;
       this.qrUrl = "";
       this.searchType = null;
+      this.results = [];
 
       try {
         if (isNaN(this.search)) {
-          // Recherche par passeport → vérifie seulement l'existence
-          await axios.get(`http://localhost:8000/api/demandes/passport/${this.search}`);
+          const response = await axios.get(`http://localhost:8000/api/demandes/passport/${this.search}`);
+          this.results = response.data || [];
           this.searchType = 'passport';
-          this.qrUrl = `http://localhost:8000/api/demandes/qrcode/passport/${this.search}`;
+          if (this.results.length) {
+            this.qrUrl = `http://localhost:8000/api/demandes/qrcode/passport/${this.search}`;
+          }
         } else {
-          // Recherche par ID numérique → vérifie seulement l'existence
-          await axios.get(`http://localhost:8000/api/demandes/${this.search}`);
+          const response = await axios.get(`http://localhost:8000/api/demandes/${this.search}`);
+          this.results = response.data ? [response.data] : [];
           this.searchType = 'id';
-          this.qrUrl = `http://localhost:8000/api/demandes/qrcode/${this.search}`;
+          if (this.results.length) {
+            this.qrUrl = `http://localhost:8000/api/demandes/qrcode/${this.search}`;
+          }
         }
       } catch (e) {
         console.error("Erreur API :", e);
         this.qrUrl = "";
         this.searchType = null;
+        this.results = [];
       } finally {
         this.loading = false;
       }
@@ -239,14 +276,44 @@ export default {
   cursor: not-allowed;
 }
 
-.btn-icon {
-  font-size: 1.1rem;
+.demande-list {
+  padding: 1rem 2rem 2rem;
 }
 
-.input-hint {
-  margin: 0.5rem 0 0;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
+.demande-card {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.85rem;
+  background: #ffffff;
+}
+
+.demande-card.highlighted {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.info-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.info-value {
+  font-size: 1rem;
+  color: #111827;
 }
 
 /* ===== SPINNER & CHARGEMENT ===== */
